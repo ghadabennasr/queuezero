@@ -1,6 +1,7 @@
 package com.queuezero.app.data.remote
 
 import retrofit2.http.GET
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface LocationApi {
@@ -14,4 +15,10 @@ interface LocationApi {
         @Query("categoryId") categoryId: Long?,
         @Query("q") query: String?
     ): List<LocationSummaryDto>
+
+    @GET("api/locations/{id}")
+    suspend fun location(@Path("id") id: Long): LocationDetailDto
+
+    @GET("api/locations/{id}/queue/current")
+    suspend fun currentQueue(@Path("id") id: Long): CurrentQueueDto
 }

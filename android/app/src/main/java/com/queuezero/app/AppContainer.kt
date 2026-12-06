@@ -27,7 +27,12 @@ class AppContainer(context: Context) {
     private val tokenStore = TokenStore(context.applicationContext, TokenCipher())
 
     private val okHttpClient = OkHttpClient.Builder()
-        .addInterceptor(AuthInterceptor { tokenStore.currentTokenBlocking() })
+        .addInterceptor(
+            AuthInterceptor(
+                tokenProvider = { tokenStore.currentTokenBlocking() },
+                onUnauthorized = { tokenStore.clearBlocking() }
+            )
+        )
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()

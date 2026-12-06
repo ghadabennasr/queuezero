@@ -1,0 +1,247 @@
+package com.queuezero.app.ui.details
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.queuezero.app.data.remote.CurrentQueueDto
+import com.queuezero.app.data.remote.LocationDetailDto
+import com.queuezero.app.data.remote.OpeningHoursDto
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+
+private val dayNames = listOf(
+    "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
+)
+
+/** Connects the screen to its ViewModel. */
+@Composable
+fun LocationDetailRoute(
+    locationId: Long,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: LocationDetailViewModel = viewModel(
+        factory = LocationDetailViewModel.factory(locationId)
+    )
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LocationDetailScreen(
+        state = state,
+        onRetry = viewModel::load,
+        onRefreshQueue = viewModel::refreshQueue,
+        onBack = onBack,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun LocationDetailScreen(
+    state: LocationDetailUiState,
+    onRetry: () -> Unit,
+    onRefreshQueue: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val location = state.location
+    val error = state.errorMessage
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        TextButton(onClick = onBack) { Text("< Back") }
+
+        when {
+            error != null -> {
+                Text(
+                    text = error,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(onClick = onRetry, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text("Retry")
+                }
+            }
+
+            state.isLoading || location == null -> Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(32.dp),
+                contentAlignment = Alignment.Center
+            ) { CircularProgressIndicator() }
+
+            else -> {
+                Header(location)
+                Spacer(modifier = Modifier.height(16.dp))
+                QueueCard(
+                    queue = state.queue,
+                    error = state.queueError,
+                    isRefreshing = state.isRefreshingQueue,
+                    onRefresh = onRefreshQueue
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                HoursCard(location.openingHours)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(location: LocationDetailDto) {
+    Text(text = location.name, style = MaterialTheme.typography.headlineSmall)
+    val subtitle = listOfNotNull(location.categoryName, location.governorate).joinToString(" - ")
+    Text(
+        text = subtitle,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.primary
+    )
+    location.address?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
+}
+
+@Composable
+private fun QueueCard(
+    queue: CurrentQueueDto?,
+    error: String?,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(text = "Live queue (simulated)", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            when {
+                queue == null && error != null -> Text(
+                    text = error,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+
+                queue == null -> CircularProgressIndicator()
+
+                !queue.open -> {
+                    Text(text = "Closed right now", style = MaterialTheme.typography.headlineSmall)
+                    Text(text = "There is no queue while the office is closed.")
+                }
+
+                else -> {
+                    Text(
+                        text = "about ${queue.estimatedWaitMinutes.roundToInt()} min",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "${people(queue.peopleWaiting)} waiting, " +
+                            "${queue.activeCounters} counter(s) open"
+                    )
+                }
+            }
+
+            if (queue != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Updated at ${formatTime(queue.capturedAt)} (phone time)",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    text = queue.disclaimer,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center
+                )
+                if (error != null) {
+                    Text(
+                        text = error,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(onClick = onRefresh, enabled = !isRefreshing) {
+                Text(if (isRefreshing) "Refreshing..." else "Refresh")
+            }
+        }
+    }
+}
+
+@Composable
+private fun HoursCard(hours: List<OpeningHoursDto>) {
+    val today = LocalDate.now().dayOfWeek.value - 1 // Monday = 0, like the backend
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(text = "Opening hours", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+            if (hours.isEmpty()) {
+                Text(text = "No opening hours available.")
+            }
+            hours.sortedBy { it.weekday }.forEach { entry ->
+                val isToday = entry.weekday == today
+                val weight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                val open = entry.openTime
+                val close = entry.closeTime
+                val times = if (entry.closed || open == null || close == null) {
+                    "Closed"
+                } else {
+                    "${open.take(5)} - ${close.take(5)}"
+                }
+                val dayLabel = dayNames.getOrElse(entry.weekday) { "Day ${entry.weekday}" } +
+                    (if (isToday) " (today)" else "")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(text = dayLabel, fontWeight = weight)
+                    Text(text = times, fontWeight = weight)
+                }
+            }
+        }
+    }
+}
+
+private fun people(count: Int): String = if (count == 1) "1 person" else "$count people"
+
+private fun formatTime(iso: String): String = try {
+    OffsetDateTime.parse(iso)
+        .atZoneSameInstant(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("HH:mm"))
+} catch (e: Exception) {
+    iso
+}

@@ -36,4 +36,7 @@ class TokenStore(private val context: Context, private val cipher: TokenCipher) 
 
     /** Used by the network interceptor, which already runs on a background thread. */
     fun currentTokenBlocking(): String? = runBlocking { token.first() }
+
+    /** Same, for clearing the token from the interceptor. */
+    fun clearBlocking() = runBlocking { clear() }
 }

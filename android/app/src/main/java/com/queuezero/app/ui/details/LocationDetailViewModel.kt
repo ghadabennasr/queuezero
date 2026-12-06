@@ -23,7 +23,8 @@ data class LocationDetailUiState(
     val queue: CurrentQueueDto? = null,
     val errorMessage: String? = null,
     val queueError: String? = null,
-    val isRefreshingQueue: Boolean = false
+    val isRefreshingQueue: Boolean = false,
+    val lastCheckedAt: Long? = null
 )
 
 class LocationDetailViewModel(
@@ -68,7 +69,7 @@ class LocationDetailViewModel(
         _state.update { it.copy(isRefreshingQueue = true, queueError = null) }
         when (val result = repository.currentQueue(locationId)) {
             is AppResult.Success ->
-                _state.update { it.copy(queue = result.value, isRefreshingQueue = false) }
+                _state.update { it.copy(queue = result.value, isRefreshingQueue = false, lastCheckedAt = System.currentTimeMillis()) }
             is AppResult.Failure ->
                 _state.update {
                     it.copy(queueError = result.error.toUserMessage(), isRefreshingQueue = false)
@@ -85,3 +86,4 @@ class LocationDetailViewModel(
         }
     }
 }
+

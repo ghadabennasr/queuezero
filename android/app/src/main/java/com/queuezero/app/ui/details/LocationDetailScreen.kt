@@ -106,6 +106,7 @@ fun LocationDetailScreen(
                     queue = state.queue,
                     error = state.queueError,
                     isRefreshing = state.isRefreshingQueue,
+                    lastCheckedAt = state.lastCheckedAt,
                     onRefresh = onRefreshQueue
                 )
                 Spacer(modifier = Modifier.height(16.dp))
@@ -132,6 +133,7 @@ private fun QueueCard(
     queue: CurrentQueueDto?,
     error: String?,
     isRefreshing: Boolean,
+    lastCheckedAt: Long?,
     onRefresh: () -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -174,7 +176,7 @@ private fun QueueCard(
             if (queue != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Updated at ${formatTime(queue.capturedAt)} (phone time)",
+                    text = "Data from ${formatTime(queue.capturedAt)}, checked at ${formatChecked(lastCheckedAt)} (phone time)",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
@@ -245,3 +247,13 @@ private fun formatTime(iso: String): String = try {
 } catch (e: Exception) {
     iso
 }
+
+
+private fun formatChecked(millis: Long?): String =
+    if (millis == null) {
+        "-"
+    } else {
+        java.time.Instant.ofEpochMilli(millis)
+            .atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("HH:mm:ss"))
+    }

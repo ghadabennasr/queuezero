@@ -27,15 +27,18 @@ public class SimulationRepository {
     public record LastSnapshot(OffsetDateTime capturedAt, int peopleWaiting) {
     }
 
+    /** One simulated 5-minute snapshot, including the ground truth that produced it. */
     public record SnapshotRow(long locationId, OffsetDateTime capturedAt, int peopleWaiting,
-                              int activeCounters, double avgServiceMinutes, double estimatedWaitMinutes) {
+                              int activeCounters, double avgServiceMinutes, double estimatedWaitMinutes,
+                              int arrivals, int served, double expectedArrivalsPerHour) {
     }
 
     private static final String INSERT_SNAPSHOT = """
             INSERT INTO queue_snapshots
               (location_id, captured_at, people_waiting, active_counters,
-               avg_service_minutes, estimated_wait_minutes, source)
-            VALUES (?, ?, ?, ?, ?, ?, 'SIMULATED')
+               avg_service_minutes, estimated_wait_minutes, source,
+               arrivals, served, expected_arrivals_per_hour)
+            VALUES (?, ?, ?, ?, ?, ?, 'SIMULATED', ?, ?, ?)
             ON CONFLICT (location_id, captured_at) DO NOTHING
             """;
 
@@ -107,6 +110,9 @@ public class SimulationRepository {
                 ps.setInt(4, r.activeCounters());
                 ps.setFloat(5, (float) r.avgServiceMinutes());
                 ps.setFloat(6, (float) r.estimatedWaitMinutes());
+                ps.setInt(7, r.arrivals());
+                ps.setInt(8, r.served());
+                ps.setFloat(9, (float) r.expectedArrivalsPerHour());
             }
 
             @Override

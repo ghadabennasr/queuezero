@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
  * Generates queue snapshots on a fixed 5-minute grid and stores them as SIMULATED data.
  * Safe to call repeatedly: it continues from the last stored snapshot, and the database
  * ignores any slot that already exists.
+ * Each snapshot also keeps its ground truth (arrivals, served, expected arrival rate).
  */
 @Service
 public class SimulationService {
@@ -101,20 +102,31 @@ public class SimulationService {
 
             int counters;
             double wait;
+            int arrivals;
+            int served;
+            double expectedRate;
             if (open) {
-                queue = QueueSimulator.step(profile, queue, weekday, local.getHour(), true,
-                        STEP_MINUTES, rng).queueLength();
+                StepResult step = QueueSimulator.step(profile, queue, weekday, local.getHour(), true,
+                        STEP_MINUTES, rng);
+                queue = step.queueLength();
+                arrivals = step.arrivals();
+                served = step.served();
+                expectedRate = profile.expectedArrivalsPerHour(weekday, local.getHour());
                 counters = profile.activeCounters();
                 wait = QueueSimulator.estimateWaitMinutes(queue, counters, profile.avgServiceMinutes());
             } else {
-                // Closed: nobody waits, no counters are staffed.
+                // Closed: nobody waits, no counters are staffed, no demand.
                 queue = 0;
                 counters = 0;
                 wait = 0.0;
+                arrivals = 0;
+                served = 0;
+                expectedRate = 0.0;
             }
             rows.add(new SnapshotRow(location.locationId(),
                     OffsetDateTime.ofInstant(t, ZoneOffset.UTC),
-                    queue, counters, profile.avgServiceMinutes(), wait));
+                    queue, counters, profile.avgServiceMinutes(), wait,
+                    arrivals, served, expectedRate));
         }
         return repository.insertSnapshots(rows);
     }

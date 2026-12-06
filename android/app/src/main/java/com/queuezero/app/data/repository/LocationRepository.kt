@@ -6,6 +6,7 @@ import com.queuezero.app.data.remote.CurrentQueueDto
 import com.queuezero.app.data.remote.LocationApi
 import com.queuezero.app.data.remote.LocationDetailDto
 import com.queuezero.app.data.remote.LocationSummaryDto
+import com.queuezero.app.data.remote.QueueHistoryDto
 import com.queuezero.app.data.remote.safeApiCall
 import kotlinx.serialization.json.Json
 
@@ -25,4 +26,7 @@ class LocationRepository(
 
     suspend fun currentQueue(id: Long): AppResult<CurrentQueueDto> =
         safeApiCall(json) { api.currentQueue(id) }
+
+    suspend fun queueHistory(id: Long, hours: Int, bucketMinutes: Int): AppResult<QueueHistoryDto> =
+        safeApiCall(json) { api.queueHistory(id, hours, bucketMinutes) }
 }

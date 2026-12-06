@@ -55,3 +55,21 @@ data class CurrentQueueDto(
     val dataSource: String,
     val disclaimer: String
 )
+
+@Serializable
+data class HistoryPointDto(
+    val time: String,
+    val avgPeopleWaiting: Double,
+    val avgWaitMinutes: Double,
+    val maxWaitMinutes: Double
+)
+
+@Serializable
+data class QueueHistoryDto(
+    val locationId: Long,
+    val hours: Int,
+    val bucketMinutes: Int,
+    val dataSource: String,
+    val disclaimer: String,
+    val points: List<HistoryPointDto>
+)

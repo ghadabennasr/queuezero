@@ -9,6 +9,7 @@ import com.queuezero.app.QueueZeroApp
 import com.queuezero.app.data.AppResult
 import com.queuezero.app.data.remote.CurrentQueueDto
 import com.queuezero.app.data.remote.LocationDetailDto
+import com.queuezero.app.data.remote.QueueHistoryDto
 import com.queuezero.app.data.repository.LocationRepository
 import com.queuezero.app.ui.common.toUserMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +25,11 @@ data class LocationDetailUiState(
     val errorMessage: String? = null,
     val queueError: String? = null,
     val isRefreshingQueue: Boolean = false,
-    val lastCheckedAt: Long? = null
+    val lastCheckedAt: Long? = null,
+    val history: QueueHistoryDto? = null,
+    val historyHours: Int = 24,
+    val isLoadingHistory: Boolean = false,
+    val historyError: String? = null
 )
 
 class LocationDetailViewModel(
@@ -41,14 +46,17 @@ class LocationDetailViewModel(
 
     fun load() {
         viewModelScope.launch {
-            _state.value = LocationDetailUiState(isLoading = true)
+            // Keep the selected chart range when retrying.
+            _state.value = LocationDetailUiState(
+                isLoading = true,
+                historyHours = _state.value.historyHours
+            )
 
             val location = repository.location(locationId)
             if (location is AppResult.Failure) {
-                _state.value = LocationDetailUiState(
-                    isLoading = false,
-                    errorMessage = location.error.toUserMessage()
-                )
+                _state.update {
+                    it.copy(isLoading = false, errorMessage = location.error.toUserMessage())
+                }
                 return@launch
             }
             if (location is AppResult.Success) {
@@ -56,25 +64,63 @@ class LocationDetailViewModel(
             }
 
             fetchQueue()
+            fetchHistory()
             _state.update { it.copy(isLoading = false) }
         }
     }
 
     fun refreshQueue() {
         if (_state.value.isRefreshingQueue) return
-        viewModelScope.launch { fetchQueue() }
+        viewModelScope.launch {
+            fetchQueue()
+            fetchHistory()
+        }
+    }
+
+    fun selectRange(hours: Int) {
+        if (_state.value.historyHours == hours) return
+        _state.update { it.copy(historyHours = hours) }
+        viewModelScope.launch { fetchHistory() }
     }
 
     private suspend fun fetchQueue() {
         _state.update { it.copy(isRefreshingQueue = true, queueError = null) }
         when (val result = repository.currentQueue(locationId)) {
             is AppResult.Success ->
-                _state.update { it.copy(queue = result.value, isRefreshingQueue = false, lastCheckedAt = System.currentTimeMillis()) }
+                _state.update {
+                    it.copy(
+                        queue = result.value,
+                        isRefreshingQueue = false,
+                        lastCheckedAt = System.currentTimeMillis()
+                    )
+                }
             is AppResult.Failure ->
                 _state.update {
                     it.copy(queueError = result.error.toUserMessage(), isRefreshingQueue = false)
                 }
         }
+    }
+
+    private suspend fun fetchHistory() {
+        val hours = _state.value.historyHours
+        _state.update { it.copy(isLoadingHistory = true, historyError = null) }
+        val result = repository.queueHistory(locationId, hours, bucketFor(hours))
+        // Ignore the answer if the user picked another range in the meantime.
+        if (_state.value.historyHours != hours) return
+        when (result) {
+            is AppResult.Success ->
+                _state.update { it.copy(history = result.value, isLoadingHistory = false) }
+            is AppResult.Failure ->
+                _state.update {
+                    it.copy(historyError = result.error.toUserMessage(), isLoadingHistory = false)
+                }
+        }
+    }
+
+    private fun bucketFor(hours: Int): Int = when {
+        hours <= 6 -> 10
+        hours <= 24 -> 15
+        else -> 60
     }
 
     companion object {
@@ -86,4 +132,3 @@ class LocationDetailViewModel(
         }
     }
 }
-

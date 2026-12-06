@@ -1,5 +1,6 @@
 package com.queuezero.app.ui.details
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,6 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -29,6 +35,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.queuezero.app.data.remote.CurrentQueueDto
 import com.queuezero.app.data.remote.LocationDetailDto
 import com.queuezero.app.data.remote.OpeningHoursDto
+import com.queuezero.app.data.remote.QueueHistoryDto
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -38,6 +45,8 @@ import kotlin.math.roundToInt
 private val dayNames = listOf(
     "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
 )
+
+private val rangeOptions = listOf(6 to "6 h", 24 to "24 h", 168 to "7 days")
 
 /** Connects the screen to its ViewModel. */
 @Composable
@@ -54,6 +63,7 @@ fun LocationDetailRoute(
         state = state,
         onRetry = viewModel::load,
         onRefreshQueue = viewModel::refreshQueue,
+        onSelectRange = viewModel::selectRange,
         onBack = onBack,
         modifier = modifier
     )
@@ -64,6 +74,7 @@ fun LocationDetailScreen(
     state: LocationDetailUiState,
     onRetry: () -> Unit,
     onRefreshQueue: () -> Unit,
+    onSelectRange: (Int) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -108,6 +119,14 @@ fun LocationDetailScreen(
                     isRefreshing = state.isRefreshingQueue,
                     lastCheckedAt = state.lastCheckedAt,
                     onRefresh = onRefreshQueue
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                HistoryCard(
+                    history = state.history,
+                    selectedHours = state.historyHours,
+                    isLoading = state.isLoadingHistory,
+                    error = state.historyError,
+                    onSelectRange = onSelectRange
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 HoursCard(location.openingHours)
@@ -176,7 +195,8 @@ private fun QueueCard(
             if (queue != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Data from ${formatTime(queue.capturedAt)}, checked at ${formatChecked(lastCheckedAt)} (phone time)",
+                    text = "Data from ${formatTime(queue.capturedAt)}, " +
+                        "checked at ${formatChecked(lastCheckedAt)} (phone time)",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
@@ -200,6 +220,144 @@ private fun QueueCard(
             }
         }
     }
+}
+
+@Composable
+private fun HistoryCard(
+    history: QueueHistoryDto?,
+    selectedHours: Int,
+    isLoading: Boolean,
+    error: String?,
+    onSelectRange: (Int) -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Text(
+                text = "Waiting time history (simulated)",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rangeOptions.forEach { (hours, label) ->
+                    FilterChip(
+                        selected = selectedHours == hours,
+                        onClick = { onSelectRange(hours) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+
+            val points = history?.points.orEmpty()
+            when {
+                error != null && history == null -> Text(
+                    text = error,
+                    color = MaterialTheme.colorScheme.error
+                )
+
+                isLoading && history == null -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator() }
+
+                points.size < 2 -> Text(text = "Not enough data for this period.")
+
+                else -> {
+                    val values = points.map { it.avgWaitMinutes.toFloat() }
+                    val top = niceMax(values.max())
+                    Text(
+                        text = "Scale: 0 to ${top.roundToInt()} min",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    WaitChart(values = values, top = top)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = formatChartTime(points.first().time, selectedHours),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = formatChartTime(points[points.size / 2].time, selectedHours),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = formatChartTime(points.last().time, selectedHours),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val peak = points.maxByOrNull { it.avgWaitMinutes }
+                    Text(
+                        text = if (peak != null && peak.avgWaitMinutes > 0.0) {
+                            "Busiest: about ${peak.avgWaitMinutes.roundToInt()} min around " +
+                                formatChartTime(peak.time, selectedHours)
+                        } else {
+                            "No waiting during this period."
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (isLoading) {
+                        Text(text = "Updating...", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+
+            if (error != null && history != null) {
+                Text(
+                    text = error,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            history?.let {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = it.disclaimer, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+/** A simple line chart drawn by hand: grid lines plus one polyline. */
+@Composable
+private fun WaitChart(values: List<Float>, top: Float, modifier: Modifier = Modifier) {
+    val lineColor = MaterialTheme.colorScheme.primary
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(160.dp)
+    ) {
+        val width = size.width
+        val height = size.height
+        for (i in 0..3) {
+            val y = height * i / 3f
+            drawLine(gridColor, Offset(0f, y), Offset(width, y), strokeWidth = 1f)
+        }
+        if (values.size >= 2) {
+            val stepX = width / (values.size - 1)
+            val path = Path()
+            values.forEachIndexed { index, value ->
+                val x = stepX * index
+                val y = height - (value / top) * height
+                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, lineColor, style = Stroke(width = 4f, cap = StrokeCap.Round))
+        }
+    }
+}
+
+/** Rounds the chart's top value up to a "nice" number so the scale stays readable. */
+private fun niceMax(max: Float): Float {
+    val steps = listOf(5f, 10f, 20f, 30f, 60f, 120f, 240f, 480f)
+    return steps.firstOrNull { it >= max } ?: max
 }
 
 @Composable
@@ -248,6 +406,14 @@ private fun formatTime(iso: String): String = try {
     iso
 }
 
+private fun formatChartTime(iso: String, hours: Int): String = try {
+    val pattern = if (hours <= 24) "HH:mm" else "EEE HH:mm"
+    OffsetDateTime.parse(iso)
+        .atZoneSameInstant(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern(pattern))
+} catch (e: Exception) {
+    iso
+}
 
 private fun formatChecked(millis: Long?): String =
     if (millis == null) {

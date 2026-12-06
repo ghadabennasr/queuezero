@@ -21,4 +21,11 @@ interface LocationApi {
 
     @GET("api/locations/{id}/queue/current")
     suspend fun currentQueue(@Path("id") id: Long): CurrentQueueDto
+
+    @GET("api/locations/{id}/queue/history")
+    suspend fun queueHistory(
+        @Path("id") id: Long,
+        @Query("hours") hours: Int,
+        @Query("bucketMinutes") bucketMinutes: Int
+    ): QueueHistoryDto
 }

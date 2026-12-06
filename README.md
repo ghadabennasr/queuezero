@@ -1,0 +1,173 @@
+# QueueZero
+
+> **Know before you go.** An Android app that tells you how long you will wait at a public office, before you leave home.
+
+![Kotlin](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-3DDC84)
+![Spring Boot](https://img.shields.io/badge/Backend-Spring%20Boot%204-6DB33F)
+![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%2018-336791)
+![Data](https://img.shields.io/badge/Data-100%25%20simulated-orange)
+
++--------------------------------+
+
+Q U E U E Z E R O
+Post office - Tunis Centre
+waiting now ........ ~ 12 min
+people ahead ........ 6
+counters open ....... 3
+
+[ SIMULATED DATA - NOT REAL ]
++--------------------------------+
+
+---
+
+## The idea
+
+Everyone knows the feeling: you take half a day off, queue at the post office or the municipality, and discover the line is two hours long. QueueZero answers one question: **"If I go now, how long will I wait, and when would be better?"**
+
+QueueZero is **not** an appointment system, **not** a ticket or queue-number system, and **not** connected to any government platform.
+
+## A note on honesty
+
+**Every number in this project is simulated.** The offices are fictional (all named "Demo ..."), and the queues come from a configurable simulator. No real institution is involved, and no data comes from the real world. Accuracy figures measured by this project describe how well a predictor follows the simulator, **not** how it would perform in a real office. The app and the API label the data as simulated everywhere.
+
+## What it does
+
+- **Explore** public service locations, with search by name and filter by category.
+- **Live queue**: people waiting, counters open, estimated wait, and when the data was produced.
+- **History**: a chart of the last 6 hours, 24 hours, or 7 days.
+- **Accounts**: registration and login, with an encrypted token on the phone.
+- **Coming next**: forecasts, peak hours, best times to visit, favorites, notifications, a map, and an admin dashboard for the simulator.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Android app<br/>Kotlin + Compose] -->|HTTPS or HTTP + JWT| B[Spring Boot API]
+    B --> C[(PostgreSQL)]
+    S[Scheduler every 5 min] --> C
+    B --- S
+```
+
+**The simulator.** Every 5 minutes, for every location, a small queue model runs one step:
+
+1. Arrivals are random (Poisson) around a rate that depends on the **weekday**, the **hour**, and some noise.
+2. The open counters serve people at the location's average service time.
+3. New queue = max(0, old queue + arrivals - served), capped for safety.
+4. When the office is closed, nobody arrives and the queue drains.
+
+The result is stored as a snapshot, labeled `SIMULATED`. On startup, the backend fills any missing 5-minute slots (up to 14 days back), and a database constraint prevents duplicates, so restarts are safe.
+
+**The waiting time** shown to users is the classic formula:
+
+wait = people waiting x average service minutes / open counters
+
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Android | Kotlin, Jetpack Compose, Material 3, MVVM, Navigation Compose, Retrofit 3, kotlinx.serialization, DataStore, Android Keystore (AES-GCM) |
+| Backend | Java 17, Spring Boot 4, Spring Security (JWT with HS256), Spring Data JPA, JdbcTemplate, Flyway, springdoc (Swagger UI), JUnit 5 |
+| Database | PostgreSQL 18 |
+| Tooling | Android Studio, Maven wrapper, Gradle, Git, Docker (planned) |
+
+## Quick start
+
+**1. Database**
+
+```sql
+CREATE USER queuezero WITH PASSWORD '<choose-a-password>';
+CREATE DATABASE queuezero OWNER queuezero;
+```
+
+**2. Backend** (listens on port 8081)
+
+```powershell
+cd backend
+$env:QZ_DB_PASSWORD = "<the-password-you-chose>"
+.\mvnw.cmd spring-boot:run
+```
+
+Flyway creates the tables and the demo data on the first start. Swagger UI is at `http://localhost:8081/swagger-ui/index.html`. Settings can be overridden with environment variables: `QZ_DB_URL`, `QZ_DB_USER`, `QZ_DB_PASSWORD`, and `QZ_JWT_SECRET` (at least 32 characters; set your own outside local development).
+
+**3. Android app**
+
+Open the `android` folder in Android Studio, start an emulator, and run the app. The emulator reaches your computer at `10.0.2.2`, which is already configured in `ApiConfig.kt`.
+
+Notes:
+
+- On **Android 17**, an app that targets API 37 needs the `ACCESS_LOCAL_NETWORK` permission to talk to a backend on a local address. The app requests it at launch: tap **Allow**.
+- On a **physical phone**, use your computer's LAN IP in `ApiConfig.BASE_URL` and in `network_security_config.xml`.
+
+**4. Try it**
+
+Create an account in the app (or `POST /api/auth/register`), then explore the locations.
+
+## API overview
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| POST | `/api/auth/register` | public | Create an account |
+| POST | `/api/auth/login` | public | Get a JWT (30 minutes) |
+| GET | `/api/auth/me` | user | Current profile |
+| GET | `/api/categories` | public | Categories |
+| GET | `/api/locations` | public | Search and filter locations |
+| GET | `/api/locations/{id}` | public | Details and opening hours |
+| GET | `/api/locations/{id}/queue/current` | user | Latest queue snapshot |
+| GET | `/api/locations/{id}/queue/history` | user | Averaged history for charts |
+
+All errors share one format: `{"error": {"code": "...", "message": "..."}}`.
+
+## Project structure
+
+queuezero/
+backend/ Spring Boot API
+src/main/java/com/queuezero/backend/
+auth/ register, login, JWT
+category/ categories
+location/ locations and opening hours
+queue/ current queue and history
+simulation/ queue model, scheduler, backfill
+config/ security and JWT beans
+web/ error handling
+src/main/resources/db/migration/ Flyway scripts (V1 to V3)
+android/ Kotlin + Compose app
+app/src/main/java/com/queuezero/app/
+data/ API, token storage, repositories
+ui/ screens, view models, navigation
+docs/ screenshots and notes
+
+
+## Security choices
+
+- Passwords are hashed with BCrypt and never returned by the API.
+- JWTs expire after 30 minutes; the app logs out automatically when the server rejects its token.
+- Login errors are identical for a wrong email and a wrong password, and the server spends similar time on both.
+- The token is stored on the phone encrypted with an AES-GCM key that lives in the Android Keystore.
+- Plain HTTP is allowed only for the emulator address; everything else must use HTTPS.
+- Schema changes go through versioned migrations; Hibernate only validates the schema.
+
+## Roadmap
+
+- [x] Database schema, demo locations, and simulation profiles
+- [x] Queue simulator with scheduler and safe restarts
+- [x] Authentication with JWT
+- [x] Android: login, registration, explore, location details, live queue, history chart
+- [ ] Statistical prediction, forecast, peak hours, best times to visit
+- [ ] Favorites and notifications
+- [ ] Map view
+- [ ] Simulator admin dashboard
+- [ ] Hilt, rate limiting, and a wider test suite
+- [ ] Docker Compose deployment
+
+**Planned after the core app:** a Python machine-learning prediction service compared against the statistical baseline (MAE, RMSE, intervals, explainability), and a natural-language assistant that answers only from the app's own APIs.
+
+## Screenshots
+
+| Login | Explore | Location details |
+|---|---|---|
+| ![login](docs/screenshots/login.png) | ![explore](docs/screenshots/explore.png) | ![details](docs/screenshots/details.png) |
+
+## Author
+
+Built by Ghada Ben Nasr as a final-year computer science project.

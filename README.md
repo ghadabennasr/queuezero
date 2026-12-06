@@ -171,3 +171,4 @@ docs/ screenshots and notes
 ## Author
 
 Built by Ghada Ben Nasr as a final-year computer science project.
+

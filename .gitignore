@@ -24,3 +24,6 @@ android/.idea/
 # OS
 Thumbs.db
 .DS_Store
+
+# JVM replay logs
+replay_pid*.log

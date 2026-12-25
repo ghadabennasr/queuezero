@@ -7,6 +7,7 @@
 ![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%2018-336791)
 ![Data](https://img.shields.io/badge/Data-100%25%20simulated-orange)
 
+```text
 +--------------------------------+
 
 Q U E U E Z E R O
@@ -17,6 +18,7 @@ counters open ....... 3
 
 [ SIMULATED DATA - NOT REAL ]
 +--------------------------------+
+```
 
 ---
 
@@ -53,13 +55,15 @@ flowchart LR
 1. Arrivals are random (Poisson) around a rate that depends on the **weekday**, the **hour**, and some noise.
 2. The open counters serve people at the location's average service time.
 3. New queue = max(0, old queue + arrivals - served), capped for safety.
-4. When the office is closed, nobody arrives and the queue drains.
+4. When the office is closed, the queue is emptied and nobody arrives.
 
-The result is stored as a snapshot, labeled `SIMULATED`. On startup, the backend fills any missing 5-minute slots (up to 14 days back), and a database constraint prevents duplicates, so restarts are safe.
+The result is stored as a snapshot, labeled `SIMULATED`. On startup, the backend fills any missing 5-minute slots (up to 28 days back), and a database constraint prevents duplicates, so restarts are safe.
 
 **The waiting time** shown to users is the classic formula:
 
+```text
 wait = people waiting x average service minutes / open counters
+```
 
 
 ## Tech stack
@@ -99,6 +103,13 @@ Notes:
 - On **Android 17**, an app that targets API 37 needs the `ACCESS_LOCAL_NETWORK` permission to talk to a backend on a local address. The app requests it at launch: tap **Allow**.
 - On a **physical phone**, use your computer's LAN IP in `ApiConfig.BASE_URL` and in `network_security_config.xml`.
 
+**Tests** (no database needed, they start a temporary one)
+
+```powershell
+cd backend
+.\mvnw.cmd test
+```
+
 **4. Try it**
 
 Create an account in the app (or `POST /api/auth/register`), then explore the locations.
@@ -115,11 +126,16 @@ Create an account in the app (or `POST /api/auth/register`), then explore the lo
 | GET | `/api/locations/{id}` | public | Details and opening hours |
 | GET | `/api/locations/{id}/queue/current` | user | Latest queue snapshot |
 | GET | `/api/locations/{id}/queue/history` | user | Averaged history for charts |
+| GET | `/api/locations/{id}/prediction` | user | Current wait compared with the usual wait |
+| GET | `/api/locations/{id}/prediction/forecast` | user | Expected waits for the next hours |
+| GET | `/api/locations/{id}/statistics` | user | Typical wait per hour, peak hours, best times |
+| GET | `/api/locations/{id}/prediction/evaluation` | user | Prediction accuracy on simulated data |
 
 All errors share one format: `{"error": {"code": "...", "message": "..."}}`.
 
 ## Project structure
 
+```text
 queuezero/
 backend/ Spring Boot API
 src/main/java/com/queuezero/backend/
@@ -127,15 +143,17 @@ auth/ register, login, JWT
 category/ categories
 location/ locations and opening hours
 queue/ current queue and history
+prediction/ typical waits, forecast, statistics, accuracy check
 simulation/ queue model, scheduler, backfill
 config/ security and JWT beans
 web/ error handling
-src/main/resources/db/migration/ Flyway scripts (V1 to V3)
+src/main/resources/db/migration/ Flyway scripts (V1 to V6)
 android/ Kotlin + Compose app
 app/src/main/java/com/queuezero/app/
 data/ API, token storage, repositories
 ui/ screens, view models, navigation
-docs/ screenshots and notes
+docs/ screenshots
+```
 
 
 ## Security choices
@@ -153,7 +171,8 @@ docs/ screenshots and notes
 - [x] Queue simulator with scheduler and safe restarts
 - [x] Authentication with JWT
 - [x] Android: login, registration, explore, location details, live queue, history chart
-- [ ] Statistical prediction, forecast, peak hours, best times to visit
+- [x] Backend: statistical prediction, forecast, peak hours, best times to visit
+- [ ] Android: prediction, forecast and best times on the location page
 - [ ] Favorites and notifications
 - [ ] Map view
 - [ ] Simulator admin dashboard

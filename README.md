@@ -105,7 +105,7 @@ Open the `android` folder in Android Studio, start an emulator, and run the app.
 Notes:
 
 - On **Android 17**, an app that targets API 37 needs the `ACCESS_LOCAL_NETWORK` permission to talk to a backend on a local address. The app requests it at launch: tap **Allow**.
-- On a **physical phone**, use your computer's LAN IP in `ApiConfig.BASE_URL` and in `network_security_config.xml`.
+- On a **physical phone**, turn on USB debugging, connect the cable, and run `adb -d reverse tcp:8081 tcp:8081` (again after each reconnection). The app then reaches your computer through the cable.
 
 **Tests** (no database needed, they start a temporary one)
 
@@ -170,7 +170,7 @@ docs/ screenshots
 - JWTs expire after 30 minutes. The app renews them with a 30-day refresh token, which logging out ends at once; the server stores only its SHA-256 hash.
 - Login errors are identical for a wrong email and a wrong password, and the server spends similar time on both.
 - The tokens are stored on the phone encrypted with an AES-GCM key that lives in the Android Keystore.
-- Plain HTTP is allowed only for the emulator address; everything else must use HTTPS.
+- Plain HTTP is allowed only for the emulator address and for localhost (a phone on a USB cable); everything else must use HTTPS.
 - Schema changes go through versioned migrations; Hibernate only validates the schema.
 
 ## Roadmap

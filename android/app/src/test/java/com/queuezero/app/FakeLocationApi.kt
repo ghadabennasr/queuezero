@@ -26,7 +26,12 @@ class FakeLocationApi : LocationApi {
 
     override suspend fun categories() = emptyList<CategoryDto>()
 
-    override suspend fun locations(categoryId: Long?, query: String?) = emptyList<LocationSummaryDto>()
+    override suspend fun locations(categoryId: Long?, query: String?): List<LocationSummaryDto> {
+        check()
+        return listOf(1L, 2L).map {
+            LocationSummaryDto(it, "Office $it", null, null, 36.8, 10.2, "POST", "Post office")
+        }
+    }
 
     override suspend fun location(id: Long) =
         LocationDetailDto(id, "Office $id", null, null, 36.8, 10.2, "POST", "Post office")

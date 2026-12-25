@@ -28,4 +28,21 @@ interface LocationApi {
         @Query("hours") hours: Int,
         @Query("bucketMinutes") bucketMinutes: Int
     ): QueueHistoryDto
+
+    @GET("api/locations/{id}/prediction")
+    suspend fun prediction(@Path("id") id: Long): PredictionDto
+
+    @GET("api/locations/{id}/prediction/forecast")
+    suspend fun forecast(
+        @Path("id") id: Long,
+        @Query("hours") hours: Int,
+        @Query("stepMinutes") stepMinutes: Int
+    ): ForecastDto
+
+    // Without a weekday, the server answers for today.
+    @GET("api/locations/{id}/statistics")
+    suspend fun statistics(
+        @Path("id") id: Long,
+        @Query("weekday") weekday: Int?
+    ): StatisticsDto
 }

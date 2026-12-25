@@ -131,6 +131,9 @@ Create an account in the app (or `POST /api/auth/register`), then explore the lo
 | GET | `/api/locations/{id}/prediction/forecast` | user | Expected waits for the next hours |
 | GET | `/api/locations/{id}/statistics` | user | Typical wait per hour, peak hours, best times |
 | GET | `/api/locations/{id}/prediction/evaluation` | user | Prediction accuracy on simulated data |
+| GET | `/api/favorites` | user | Saved locations with their current wait |
+| PUT | `/api/favorites/{locationId}` | user | Save a location |
+| DELETE | `/api/favorites/{locationId}` | user | Remove a saved location |
 
 All errors share one format: `{"error": {"code": "...", "message": "..."}}`.
 
@@ -144,6 +147,7 @@ auth/ register, login, JWT
 category/ categories
 location/ locations and opening hours
 queue/ current queue and history
+favorite/ saved locations
 prediction/ typical waits, forecast, statistics, accuracy check
 simulation/ queue model, scheduler, backfill
 config/ security and JWT beans

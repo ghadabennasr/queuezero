@@ -1,6 +1,7 @@
 package com.queuezero.app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -23,7 +24,11 @@ object MainRoutes {
 
 /** Screens available while logged in. */
 @Composable
-fun MainNavHost(modifier: Modifier = Modifier) {
+fun MainNavHost(
+    officeToOpen: Long?,
+    onOfficeOpened: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val navController = rememberNavController()
     NavHost(
         navController = navController,
@@ -54,6 +59,13 @@ fun MainNavHost(modifier: Modifier = Modifier) {
         ) { entry ->
             val id = entry.arguments?.getLong("id") ?: 0L
             LocationDetailRoute(locationId = id, onBack = { navController.popBackStack() })
+        }
+    }
+    // After the NavHost, because navigating needs its list of screens.
+    LaunchedEffect(officeToOpen) {
+        if (officeToOpen != null) {
+            navController.navigate(MainRoutes.location(officeToOpen))
+            onOfficeOpened()
         }
     }
 }

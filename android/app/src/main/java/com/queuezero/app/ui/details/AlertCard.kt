@@ -25,7 +25,12 @@ data class AlertUiState(
 
 /** Hidden until we know whether an alert is already set. Tapping the chosen limit removes it. */
 @Composable
-fun AlertCard(state: AlertUiState, onSelect: (Int?) -> Unit, modifier: Modifier = Modifier) {
+fun AlertCard(
+    state: AlertUiState,
+    notificationsAllowed: Boolean,
+    onSelect: (Int?) -> Unit,
+    modifier: Modifier = Modifier
+) {
     if (!state.isLoaded) return
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -47,6 +52,13 @@ fun AlertCard(state: AlertUiState, onSelect: (Int?) -> Unit, modifier: Modifier 
                     ?: "Choose the longest wait you would accept.",
                 style = MaterialTheme.typography.bodyMedium
             )
+            if (state.minutes != null && !notificationsAllowed) {
+                Text(
+                    text = "Notifications are off for QueueZero. Turn them on in the phone's settings to get this alert.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
             state.error?.let {
                 Text(
                     text = it,

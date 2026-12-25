@@ -16,4 +16,10 @@ interface AlertApi {
 
     @DELETE("api/alerts/{locationId}")
     suspend fun removeAlert(@Path("locationId") locationId: Long)
+
+    @GET("api/notifications/unread")
+    suspend fun unreadNotifications(): List<NotificationDto>
+
+    @PUT("api/notifications/{id}/read")
+    suspend fun markNotificationRead(@Path("id") id: Long)
 }

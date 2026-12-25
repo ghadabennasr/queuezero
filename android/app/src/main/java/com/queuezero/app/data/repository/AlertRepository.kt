@@ -3,6 +3,7 @@ package com.queuezero.app.data.repository
 import com.queuezero.app.data.AppResult
 import com.queuezero.app.data.remote.AlertApi
 import com.queuezero.app.data.remote.AlertRequest
+import com.queuezero.app.data.remote.NotificationDto
 import com.queuezero.app.data.remote.safeApiCall
 import kotlinx.serialization.json.Json
 
@@ -29,4 +30,10 @@ class AlertRepository(
         }
         return if (saved is AppResult.Failure) saved else alertMinutes(locationId)
     }
+
+    suspend fun unreadNotifications(): AppResult<List<NotificationDto>> =
+        safeApiCall(json) { api.unreadNotifications() }
+
+    suspend fun markRead(notificationId: Long): AppResult<Unit> =
+        safeApiCall(json) { api.markNotificationRead(notificationId) }
 }

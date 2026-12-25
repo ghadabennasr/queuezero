@@ -59,6 +59,9 @@ dependencies {
     // Local storage for preferences (the token is encrypted before it is stored)
     implementation(libs.androidx.datastore.preferences)
 
+    // Checks for alerts while the app is closed
+    implementation(libs.androidx.work.runtime)
+
     // Map (OpenGL version: it also runs on emulators without Vulkan)
     implementation(libs.maplibre.android)
 

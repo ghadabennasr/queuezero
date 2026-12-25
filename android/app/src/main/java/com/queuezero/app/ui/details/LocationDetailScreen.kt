@@ -1,5 +1,9 @@
 package com.queuezero.app.ui.details
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,17 +25,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.queuezero.app.QueueZeroApp
 import com.queuezero.app.data.remote.CurrentQueueDto
 import com.queuezero.app.data.remote.LocationDetailDto
 import com.queuezero.app.data.remote.OpeningHoursDto
@@ -60,6 +70,18 @@ fun LocationDetailRoute(
     )
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    val phone = (LocalContext.current.applicationContext as QueueZeroApp).container.phoneNotifications
+    var allowed by remember { mutableStateOf(phone.areAllowed()) }
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = phone.areAllowed()
+    }
+    // The user may have just changed it in the phone's settings.
+    LifecycleResumeEffect(phone) {
+        allowed = phone.areAllowed()
+        onPauseOrDispose { }
+    }
+
     LocationDetailScreen(
         state = state,
         onRetry = viewModel::load,
@@ -67,7 +89,13 @@ fun LocationDetailRoute(
         onSelectRange = viewModel::selectRange,
         onSelectWeekday = viewModel::selectWeekday,
         onToggleFavorite = viewModel::toggleFavorite,
-        onSelectAlert = viewModel::setAlert,
+        onSelectAlert = { minutes ->
+            if (minutes != null && !allowed && Build.VERSION.SDK_INT >= 33) {
+                askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            viewModel.setAlert(minutes)
+        },
+        notificationsAllowed = allowed,
         onBack = onBack,
         modifier = modifier
     )
@@ -82,6 +110,7 @@ fun LocationDetailScreen(
     onSelectWeekday: (Int) -> Unit,
     onToggleFavorite: () -> Unit,
     onSelectAlert: (Int?) -> Unit,
+    notificationsAllowed: Boolean,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -135,7 +164,11 @@ fun LocationDetailScreen(
                     onRefresh = onRefreshQueue
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                AlertCard(state = state.alert, onSelect = onSelectAlert)
+                AlertCard(
+                    state = state.alert,
+                    notificationsAllowed = notificationsAllowed,
+                    onSelect = onSelectAlert
+                )
                 Spacer(modifier = Modifier.height(16.dp))
                 ForecastCard(forecast = state.forecast, error = state.forecastError)
                 Spacer(modifier = Modifier.height(16.dp))

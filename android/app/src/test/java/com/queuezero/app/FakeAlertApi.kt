@@ -3,6 +3,7 @@ package com.queuezero.app
 import com.queuezero.app.data.remote.AlertApi
 import com.queuezero.app.data.remote.AlertDto
 import com.queuezero.app.data.remote.AlertRequest
+import com.queuezero.app.data.remote.NotificationDto
 import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.HttpException
 import retrofit2.Response
@@ -11,6 +12,7 @@ import retrofit2.Response
 class FakeAlertApi : AlertApi {
 
     val limits = mutableMapOf<Long, Int>()
+    val unread = mutableListOf<NotificationDto>()
     var currentWait = 100
     var failing = false
 
@@ -31,5 +33,15 @@ class FakeAlertApi : AlertApi {
     override suspend fun removeAlert(locationId: Long) {
         check()
         limits -= locationId
+    }
+
+    override suspend fun unreadNotifications(): List<NotificationDto> {
+        check()
+        return unread.toList()
+    }
+
+    override suspend fun markNotificationRead(id: Long) {
+        check()
+        unread.removeAll { it.id == id }
     }
 }

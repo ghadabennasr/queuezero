@@ -41,7 +41,8 @@ QueueZero is **not** an appointment system, **not** a ticket or queue-number sys
 - **Predictions**: busier or quieter than usual, expected waits for the next open hours, and the best and busiest times of each day.
 - **Favorites**: saved offices on the home page, each with its current wait.
 - **Map**: every office on an OpenStreetMap map (MapLibre and OpenFreeMap, no key needed).
-- **Coming next**: notifications and an admin dashboard for the simulator.
+- **Alerts**: a phone notification when the wait at an office drops to 5, 10 or 20 minutes. The server checks after every 5-minute step. The app then asks for new alerts every 20 seconds while it is open, and about every 15 minutes when it is closed, the shortest interval Android allows.
+- **Coming next**: an admin dashboard for the simulator.
 
 ## How it works
 
@@ -181,7 +182,7 @@ docs/ screenshots
 - [x] Backend: statistical prediction, forecast, peak hours, best times to visit
 - [x] Android: prediction, forecast and best times on the location page
 - [x] Favorites
-- [ ] Notifications
+- [x] Notifications
 - [x] Map view
 - [ ] Simulator admin dashboard
 - [ ] Hilt, rate limiting, and a wider test suite

@@ -11,6 +11,8 @@ import com.queuezero.app.data.remote.LocationApi
 import com.queuezero.app.data.repository.AlertRepository
 import com.queuezero.app.data.repository.AuthRepository
 import com.queuezero.app.data.repository.LocationRepository
+import com.queuezero.app.notifications.AlertChecker
+import com.queuezero.app.notifications.PhoneNotifications
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -45,4 +47,12 @@ class AppContainer(context: Context) {
     val locationRepository = LocationRepository(retrofit.create(LocationApi::class.java), json)
 
     val alertRepository = AlertRepository(retrofit.create(AlertApi::class.java), json)
+
+    val phoneNotifications = PhoneNotifications(context.applicationContext)
+
+    val alertChecker = AlertChecker(
+        repository = alertRepository,
+        canShow = phoneNotifications::areAllowed,
+        show = phoneNotifications::show
+    )
 }

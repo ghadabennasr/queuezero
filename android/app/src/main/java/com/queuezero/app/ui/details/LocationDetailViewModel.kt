@@ -12,6 +12,7 @@ import com.queuezero.app.data.remote.ForecastDto
 import com.queuezero.app.data.remote.LocationDetailDto
 import com.queuezero.app.data.remote.PredictionDto
 import com.queuezero.app.data.remote.QueueHistoryDto
+import com.queuezero.app.data.remote.StatisticsDto
 import com.queuezero.app.data.repository.LocationRepository
 import com.queuezero.app.ui.common.toUserMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +35,10 @@ data class LocationDetailUiState(
     val historyError: String? = null,
     val prediction: PredictionDto? = null,
     val forecast: ForecastDto? = null,
-    val forecastError: String? = null
+    val forecastError: String? = null,
+    val statistics: StatisticsDto? = null,
+    val selectedWeekday: Int? = null, // null = today, chosen by the server
+    val statisticsError: String? = null
 )
 
 class LocationDetailViewModel(
@@ -51,10 +55,11 @@ class LocationDetailViewModel(
 
     fun load() {
         viewModelScope.launch {
-            // Keep the selected chart range when retrying.
+            // Keep the selected chart range and day when retrying.
             _state.value = LocationDetailUiState(
                 isLoading = true,
-                historyHours = _state.value.historyHours
+                historyHours = _state.value.historyHours,
+                selectedWeekday = _state.value.selectedWeekday
             )
 
             val location = repository.location(locationId)
@@ -73,6 +78,7 @@ class LocationDetailViewModel(
             launch { fetchPrediction() }
             launch { fetchForecast() }
             launch { fetchHistory() }
+            launch { fetchStatistics() }
             _state.update { it.copy(isLoading = false) }
         }
     }
@@ -89,6 +95,11 @@ class LocationDetailViewModel(
         if (_state.value.historyHours == hours) return
         _state.update { it.copy(historyHours = hours) }
         viewModelScope.launch { fetchHistory() }
+    }
+
+    fun selectWeekday(weekday: Int) {
+        _state.update { it.copy(selectedWeekday = weekday) }
+        viewModelScope.launch { fetchStatistics() }
     }
 
     private suspend fun fetchQueue() {
@@ -122,6 +133,19 @@ class LocationDetailViewModel(
             is AppResult.Success -> _state.update { it.copy(forecast = result.value) }
             is AppResult.Failure ->
                 _state.update { it.copy(forecastError = result.error.toUserMessage()) }
+        }
+    }
+
+    private suspend fun fetchStatistics() {
+        val weekday = _state.value.selectedWeekday
+        _state.update { it.copy(statisticsError = null) }
+        val result = repository.statistics(locationId, weekday)
+        // Ignore the answer if the user picked another day in the meantime.
+        if (_state.value.selectedWeekday != weekday) return
+        when (result) {
+            is AppResult.Success -> _state.update { it.copy(statistics = result.value) }
+            is AppResult.Failure ->
+                _state.update { it.copy(statisticsError = result.error.toUserMessage()) }
         }
     }
 

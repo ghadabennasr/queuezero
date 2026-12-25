@@ -65,6 +65,7 @@ fun LocationDetailRoute(
         onRetry = viewModel::load,
         onRefreshQueue = viewModel::refreshQueue,
         onSelectRange = viewModel::selectRange,
+        onSelectWeekday = viewModel::selectWeekday,
         onBack = onBack,
         modifier = modifier
     )
@@ -76,6 +77,7 @@ fun LocationDetailScreen(
     onRetry: () -> Unit,
     onRefreshQueue: () -> Unit,
     onSelectRange: (Int) -> Unit,
+    onSelectWeekday: (Int) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -124,6 +126,13 @@ fun LocationDetailScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 ForecastCard(forecast = state.forecast, error = state.forecastError)
+                Spacer(modifier = Modifier.height(16.dp))
+                BestTimesCard(
+                    statistics = state.statistics,
+                    selectedWeekday = state.selectedWeekday ?: state.statistics?.weekday,
+                    error = state.statisticsError,
+                    onSelectWeekday = onSelectWeekday
+                )
                 Spacer(modifier = Modifier.height(16.dp))
                 HistoryCard(
                     history = state.history,

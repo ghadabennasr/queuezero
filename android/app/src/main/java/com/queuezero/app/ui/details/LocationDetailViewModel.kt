@@ -38,7 +38,10 @@ data class LocationDetailUiState(
     val forecastError: String? = null,
     val statistics: StatisticsDto? = null,
     val selectedWeekday: Int? = null, // null = today, chosen by the server
-    val statisticsError: String? = null
+    val statisticsError: String? = null,
+    val isFavorite: Boolean? = null, // null = not known yet
+    val isSavingFavorite: Boolean = false,
+    val favoriteError: String? = null
 )
 
 class LocationDetailViewModel(
@@ -79,6 +82,7 @@ class LocationDetailViewModel(
             launch { fetchForecast() }
             launch { fetchHistory() }
             launch { fetchStatistics() }
+            launch { fetchFavorite() }
             _state.update { it.copy(isLoading = false) }
         }
     }
@@ -100,6 +104,31 @@ class LocationDetailViewModel(
     fun selectWeekday(weekday: Int) {
         _state.update { it.copy(selectedWeekday = weekday) }
         viewModelScope.launch { fetchStatistics() }
+    }
+
+    /** Saves or removes this office. The button changes only once the server has confirmed. */
+    fun toggleFavorite() {
+        val current = _state.value.isFavorite ?: return
+        if (_state.value.isSavingFavorite) return
+        _state.update { it.copy(isSavingFavorite = true, favoriteError = null) }
+        viewModelScope.launch {
+            val result = repository.setFavorite(locationId, !current)
+            _state.update {
+                when (result) {
+                    is AppResult.Success ->
+                        it.copy(isFavorite = !current, isSavingFavorite = false)
+                    is AppResult.Failure ->
+                        it.copy(isSavingFavorite = false, favoriteError = result.error.toUserMessage())
+                }
+            }
+        }
+    }
+
+    private suspend fun fetchFavorite() {
+        val result = repository.favorites()
+        if (result is AppResult.Success) {
+            _state.update { state -> state.copy(isFavorite = result.value.any { it.id == locationId }) }
+        }
     }
 
     private suspend fun fetchQueue() {

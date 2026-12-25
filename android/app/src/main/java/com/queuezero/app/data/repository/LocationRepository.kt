@@ -3,6 +3,7 @@ package com.queuezero.app.data.repository
 import com.queuezero.app.data.AppResult
 import com.queuezero.app.data.remote.CategoryDto
 import com.queuezero.app.data.remote.CurrentQueueDto
+import com.queuezero.app.data.remote.FavoriteDto
 import com.queuezero.app.data.remote.ForecastDto
 import com.queuezero.app.data.remote.LocationApi
 import com.queuezero.app.data.remote.LocationDetailDto
@@ -41,4 +42,10 @@ class LocationRepository(
 
     suspend fun statistics(id: Long, weekday: Int?): AppResult<StatisticsDto> =
         safeApiCall(json) { api.statistics(id, weekday) }
+
+    suspend fun favorites(): AppResult<List<FavoriteDto>> =
+        safeApiCall(json) { api.favorites() }
+
+    suspend fun setFavorite(id: Long, favorite: Boolean): AppResult<Unit> =
+        safeApiCall(json) { if (favorite) api.addFavorite(id) else api.removeFavorite(id) }
 }

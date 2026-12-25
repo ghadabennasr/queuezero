@@ -66,6 +66,7 @@ fun LocationDetailRoute(
         onRefreshQueue = viewModel::refreshQueue,
         onSelectRange = viewModel::selectRange,
         onSelectWeekday = viewModel::selectWeekday,
+        onToggleFavorite = viewModel::toggleFavorite,
         onBack = onBack,
         modifier = modifier
     )
@@ -78,6 +79,7 @@ fun LocationDetailScreen(
     onRefreshQueue: () -> Unit,
     onSelectRange: (Int) -> Unit,
     onSelectWeekday: (Int) -> Unit,
+    onToggleFavorite: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -115,6 +117,12 @@ fun LocationDetailScreen(
 
             else -> {
                 Header(location)
+                FavoriteButton(
+                    isFavorite = state.isFavorite,
+                    isSaving = state.isSavingFavorite,
+                    error = state.favoriteError,
+                    onToggle = onToggleFavorite
+                )
                 Spacer(modifier = Modifier.height(16.dp))
                 QueueCard(
                     queue = state.queue,
@@ -158,6 +166,30 @@ private fun Header(location: LocationDetailDto) {
         color = MaterialTheme.colorScheme.primary
     )
     location.address?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
+}
+
+/** Hidden until we know whether the office is already saved. */
+@Composable
+private fun FavoriteButton(
+    isFavorite: Boolean?,
+    isSaving: Boolean,
+    error: String?,
+    onToggle: () -> Unit
+) {
+    if (isFavorite == null) return
+    FilterChip(
+        selected = isFavorite,
+        onClick = onToggle,
+        enabled = !isSaving,
+        label = { Text(if (isFavorite) "\u2605 Saved to favorites" else "\u2606 Add to favorites") }
+    )
+    if (error != null) {
+        Text(
+            text = error,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
 }
 
 @Composable

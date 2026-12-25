@@ -8,7 +8,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.queuezero.app.QueueZeroApp
 import com.queuezero.app.data.AppResult
 import com.queuezero.app.data.remote.CurrentQueueDto
+import com.queuezero.app.data.remote.ForecastDto
 import com.queuezero.app.data.remote.LocationDetailDto
+import com.queuezero.app.data.remote.PredictionDto
 import com.queuezero.app.data.remote.QueueHistoryDto
 import com.queuezero.app.data.repository.LocationRepository
 import com.queuezero.app.ui.common.toUserMessage
@@ -29,7 +31,10 @@ data class LocationDetailUiState(
     val history: QueueHistoryDto? = null,
     val historyHours: Int = 24,
     val isLoadingHistory: Boolean = false,
-    val historyError: String? = null
+    val historyError: String? = null,
+    val prediction: PredictionDto? = null,
+    val forecast: ForecastDto? = null,
+    val forecastError: String? = null
 )
 
 class LocationDetailViewModel(
@@ -63,18 +68,21 @@ class LocationDetailViewModel(
                 _state.update { it.copy(location = location.value) }
             }
 
-            fetchQueue()
-            fetchHistory()
+            // Each card shows its own progress, so one slow answer does not hold back the others.
+            launch { fetchQueue() }
+            launch { fetchPrediction() }
+            launch { fetchForecast() }
+            launch { fetchHistory() }
             _state.update { it.copy(isLoading = false) }
         }
     }
 
     fun refreshQueue() {
         if (_state.value.isRefreshingQueue) return
-        viewModelScope.launch {
-            fetchQueue()
-            fetchHistory()
-        }
+        viewModelScope.launch { fetchQueue() }
+        viewModelScope.launch { fetchPrediction() }
+        viewModelScope.launch { fetchForecast() }
+        viewModelScope.launch { fetchHistory() }
     }
 
     fun selectRange(hours: Int) {
@@ -98,6 +106,22 @@ class LocationDetailViewModel(
                 _state.update {
                     it.copy(queueError = result.error.toUserMessage(), isRefreshingQueue = false)
                 }
+        }
+    }
+
+    /** An extra hint under the live queue: without it, the queue is still shown. */
+    private suspend fun fetchPrediction() {
+        val result = repository.prediction(locationId)
+        _state.update { it.copy(prediction = (result as? AppResult.Success)?.value) }
+    }
+
+    private suspend fun fetchForecast() {
+        _state.update { it.copy(forecastError = null) }
+        // 48 hours, so that a closed weekend still shows Monday morning.
+        when (val result = repository.forecast(locationId, hours = 48, stepMinutes = 60)) {
+            is AppResult.Success -> _state.update { it.copy(forecast = result.value) }
+            is AppResult.Failure ->
+                _state.update { it.copy(forecastError = result.error.toUserMessage()) }
         }
     }
 

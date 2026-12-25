@@ -35,6 +35,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.queuezero.app.data.remote.CurrentQueueDto
 import com.queuezero.app.data.remote.LocationDetailDto
 import com.queuezero.app.data.remote.OpeningHoursDto
+import com.queuezero.app.data.remote.PredictionDto
 import com.queuezero.app.data.remote.QueueHistoryDto
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -115,11 +116,14 @@ fun LocationDetailScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 QueueCard(
                     queue = state.queue,
+                    prediction = state.prediction,
                     error = state.queueError,
                     isRefreshing = state.isRefreshingQueue,
                     lastCheckedAt = state.lastCheckedAt,
                     onRefresh = onRefreshQueue
                 )
+                Spacer(modifier = Modifier.height(16.dp))
+                ForecastCard(forecast = state.forecast, error = state.forecastError)
                 Spacer(modifier = Modifier.height(16.dp))
                 HistoryCard(
                     history = state.history,
@@ -150,6 +154,7 @@ private fun Header(location: LocationDetailDto) {
 @Composable
 private fun QueueCard(
     queue: CurrentQueueDto?,
+    prediction: PredictionDto?,
     error: String?,
     isRefreshing: Boolean,
     lastCheckedAt: Long?,
@@ -189,6 +194,7 @@ private fun QueueCard(
                         text = "${people(queue.peopleWaiting)} waiting, " +
                             "${queue.activeCounters} counter(s) open"
                     )
+                    UsualWait(prediction)
                 }
             }
 
@@ -220,6 +226,15 @@ private fun QueueCard(
             }
         }
     }
+}
+
+/** For example "Busier than usual" and "Usually 5 to 12 min at this time". */
+@Composable
+private fun UsualWait(prediction: PredictionDto?) {
+    val title = prediction?.let { comparisonTitle(it) } ?: return
+    Spacer(modifier = Modifier.height(8.dp))
+    Text(text = title, fontWeight = FontWeight.Bold)
+    usualRange(prediction)?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable

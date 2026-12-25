@@ -3,10 +3,12 @@ package com.queuezero.app
 import android.content.Context
 import com.queuezero.app.data.local.TokenCipher
 import com.queuezero.app.data.local.TokenStore
+import com.queuezero.app.data.remote.AlertApi
 import com.queuezero.app.data.remote.ApiConfig
 import com.queuezero.app.data.remote.AuthApi
 import com.queuezero.app.data.remote.AuthInterceptor
 import com.queuezero.app.data.remote.LocationApi
+import com.queuezero.app.data.repository.AlertRepository
 import com.queuezero.app.data.repository.AuthRepository
 import com.queuezero.app.data.repository.LocationRepository
 import java.util.concurrent.TimeUnit
@@ -41,4 +43,6 @@ class AppContainer(context: Context) {
     val authRepository = AuthRepository(retrofit.create(AuthApi::class.java), tokenStore, json)
 
     val locationRepository = LocationRepository(retrofit.create(LocationApi::class.java), json)
+
+    val alertRepository = AlertRepository(retrofit.create(AlertApi::class.java), json)
 }

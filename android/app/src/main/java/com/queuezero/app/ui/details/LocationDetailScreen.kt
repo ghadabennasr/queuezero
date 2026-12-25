@@ -67,6 +67,7 @@ fun LocationDetailRoute(
         onSelectRange = viewModel::selectRange,
         onSelectWeekday = viewModel::selectWeekday,
         onToggleFavorite = viewModel::toggleFavorite,
+        onSelectAlert = viewModel::setAlert,
         onBack = onBack,
         modifier = modifier
     )
@@ -80,6 +81,7 @@ fun LocationDetailScreen(
     onSelectRange: (Int) -> Unit,
     onSelectWeekday: (Int) -> Unit,
     onToggleFavorite: () -> Unit,
+    onSelectAlert: (Int?) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -132,6 +134,8 @@ fun LocationDetailScreen(
                     lastCheckedAt = state.lastCheckedAt,
                     onRefresh = onRefreshQueue
                 )
+                Spacer(modifier = Modifier.height(16.dp))
+                AlertCard(state = state.alert, onSelect = onSelectAlert)
                 Spacer(modifier = Modifier.height(16.dp))
                 ForecastCard(forecast = state.forecast, error = state.forecastError)
                 Spacer(modifier = Modifier.height(16.dp))

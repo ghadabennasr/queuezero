@@ -1,6 +1,8 @@
 package com.queuezero.app.ui.details
 
+import com.queuezero.app.FakeAlertApi
 import com.queuezero.app.FakeLocationApi
+import com.queuezero.app.data.repository.AlertRepository
 import com.queuezero.app.data.repository.LocationRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,7 +28,11 @@ class FavoriteButtonTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun openOffice() = LocationDetailViewModel(LocationRepository(api, Json), locationId = 1)
+    private fun openOffice() = LocationDetailViewModel(
+        LocationRepository(api, Json),
+        AlertRepository(FakeAlertApi(), Json),
+        locationId = 1
+    )
 
     @Test
     fun aSavedOfficeOpensAsSaved() {

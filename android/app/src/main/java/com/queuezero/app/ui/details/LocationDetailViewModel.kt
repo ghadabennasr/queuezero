@@ -13,6 +13,7 @@ import com.queuezero.app.data.remote.LocationDetailDto
 import com.queuezero.app.data.remote.PredictionDto
 import com.queuezero.app.data.remote.QueueHistoryDto
 import com.queuezero.app.data.remote.StatisticsDto
+import com.queuezero.app.data.repository.AlertRepository
 import com.queuezero.app.data.repository.LocationRepository
 import com.queuezero.app.ui.common.toUserMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,11 +42,13 @@ data class LocationDetailUiState(
     val statisticsError: String? = null,
     val isFavorite: Boolean? = null, // null = not known yet
     val isSavingFavorite: Boolean = false,
-    val favoriteError: String? = null
+    val favoriteError: String? = null,
+    val alert: AlertUiState = AlertUiState()
 )
 
 class LocationDetailViewModel(
     private val repository: LocationRepository,
+    private val alerts: AlertRepository,
     private val locationId: Long
 ) : ViewModel() {
 
@@ -83,6 +86,7 @@ class LocationDetailViewModel(
             launch { fetchHistory() }
             launch { fetchStatistics() }
             launch { fetchFavorite() }
+            launch { fetchAlert() }
             _state.update { it.copy(isLoading = false) }
         }
     }
@@ -122,6 +126,42 @@ class LocationDetailViewModel(
                 }
             }
         }
+    }
+
+    /** Asks for an alert at this limit, or removes the alert when [minutes] is null. */
+    fun setAlert(minutes: Int?) {
+        val current = _state.value.alert
+        if (!current.isLoaded || current.isSaving) return
+        updateAlert { it.copy(isSaving = true, message = null, error = null) }
+        viewModelScope.launch {
+            val result = alerts.setAlert(locationId, minutes)
+            updateAlert {
+                when (result) {
+                    is AppResult.Success -> AlertUiState(
+                        isLoaded = true,
+                        minutes = result.value,
+                        message = if (minutes != null && result.value == null) {
+                            "The wait is already $minutes min or less, so you can go now."
+                        } else {
+                            null
+                        }
+                    )
+                    is AppResult.Failure ->
+                        it.copy(isSaving = false, error = result.error.toUserMessage())
+                }
+            }
+        }
+    }
+
+    private suspend fun fetchAlert() {
+        val result = alerts.alertMinutes(locationId)
+        if (result is AppResult.Success) {
+            updateAlert { AlertUiState(isLoaded = true, minutes = result.value) }
+        }
+    }
+
+    private fun updateAlert(change: (AlertUiState) -> AlertUiState) {
+        _state.update { it.copy(alert = change(it.alert)) }
     }
 
     private suspend fun fetchFavorite() {
@@ -204,7 +244,11 @@ class LocationDetailViewModel(
         fun factory(locationId: Long) = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as QueueZeroApp
-                LocationDetailViewModel(app.container.locationRepository, locationId)
+                LocationDetailViewModel(
+                    app.container.locationRepository,
+                    app.container.alertRepository,
+                    locationId
+                )
             }
         }
     }

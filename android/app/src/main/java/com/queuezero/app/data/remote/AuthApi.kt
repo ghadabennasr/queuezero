@@ -12,6 +12,9 @@ interface AuthApi {
     @POST("api/auth/register")
     suspend fun register(@Body request: RegisterRequest): UserResponse
 
+    @POST("api/auth/logout")
+    suspend fun logout(@Body request: RefreshRequest)
+
     @GET("api/auth/me")
     suspend fun me(): UserResponse
 }

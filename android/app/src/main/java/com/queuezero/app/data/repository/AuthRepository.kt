@@ -5,11 +5,14 @@ import com.queuezero.app.data.AppResult
 import com.queuezero.app.data.local.TokenStore
 import com.queuezero.app.data.remote.AuthApi
 import com.queuezero.app.data.remote.LoginRequest
+import com.queuezero.app.data.remote.RefreshRequest
 import com.queuezero.app.data.remote.RegisterRequest
 import com.queuezero.app.data.remote.UserResponse
 import com.queuezero.app.data.remote.safeApiCall
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 class AuthRepository(
@@ -24,7 +27,7 @@ class AuthRepository(
     suspend fun login(email: String, password: String): AppResult<Unit> {
         return when (val result = safeApiCall(json) { api.login(LoginRequest(email.trim(), password)) }) {
             is AppResult.Success -> {
-                tokenStore.save(result.value.accessToken)
+                tokenStore.save(result.value.accessToken, result.value.refreshToken)
                 AppResult.Success(Unit)
             }
             is AppResult.Failure -> result
@@ -47,7 +50,15 @@ class AuthRepository(
         return result
     }
 
+    /** Logs out on the phone at once, then tells the server if it can be reached. */
     suspend fun logout() {
-        tokenStore.clear()
+        // The screen that asked for this closes right away, which must not cancel the server call.
+        withContext(NonCancellable) {
+            val refreshToken = tokenStore.currentRefreshToken()
+            tokenStore.clear()
+            if (refreshToken != null) {
+                safeApiCall(json) { api.logout(RefreshRequest(refreshToken)) }
+            }
+        }
     }
 }

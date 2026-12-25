@@ -166,9 +166,9 @@ docs/ screenshots
 ## Security choices
 
 - Passwords are hashed with BCrypt and never returned by the API.
-- JWTs expire after 30 minutes; the app logs out automatically when the server rejects its token.
+- JWTs expire after 30 minutes. The app renews them with a 30-day refresh token, which logging out ends at once; the server stores only its SHA-256 hash.
 - Login errors are identical for a wrong email and a wrong password, and the server spends similar time on both.
-- The token is stored on the phone encrypted with an AES-GCM key that lives in the Android Keystore.
+- The tokens are stored on the phone encrypted with an AES-GCM key that lives in the Android Keystore.
 - Plain HTTP is allowed only for the emulator address; everything else must use HTTPS.
 - Schema changes go through versioned migrations; Hibernate only validates the schema.
 

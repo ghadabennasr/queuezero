@@ -9,7 +9,15 @@ data class LoginRequest(val email: String, val password: String)
 data class RegisterRequest(val email: String, val fullName: String, val password: String)
 
 @Serializable
-data class TokenResponse(val accessToken: String, val tokenType: String, val expiresIn: Long)
+data class TokenResponse(
+    val accessToken: String,
+    val tokenType: String,
+    val expiresIn: Long,
+    val refreshToken: String
+)
+
+@Serializable
+data class RefreshRequest(val refreshToken: String)
 
 @Serializable
 data class UserResponse(val id: Long, val email: String, val fullName: String, val role: String)

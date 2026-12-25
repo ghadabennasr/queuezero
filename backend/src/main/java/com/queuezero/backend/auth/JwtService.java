@@ -22,7 +22,7 @@ public class JwtService {
         this.expirationMinutes = expirationMinutes;
     }
 
-    public TokenResponse issue(AppUser user) {
+    public TokenResponse issue(AppUser user, String refreshToken) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("queuezero")
@@ -34,6 +34,6 @@ public class JwtService {
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-        return new TokenResponse(token, "Bearer", expirationMinutes * 60);
+        return new TokenResponse(token, "Bearer", expirationMinutes * 60, refreshToken);
     }
 }

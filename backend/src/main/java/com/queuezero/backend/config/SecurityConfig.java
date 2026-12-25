@@ -1,5 +1,6 @@
 package com.queuezero.backend.config;
 
+import com.queuezero.backend.web.SecurityErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -13,7 +14,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityErrorHandler errors) throws Exception {
         // The "role" claim ("USER" / "SIMULATOR_ADMIN") becomes the authority ROLE_USER / ROLE_SIMULATOR_ADMIN.
         JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
         authorities.setAuthoritiesClaimName("role");
@@ -31,7 +32,13 @@ public class SecurityConfig {
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/api/simulator/**").hasRole("SIMULATOR_ADMIN")
                 .anyRequest().authenticated())
-            .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)));
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint(errors)
+                .accessDeniedHandler(errors))
+            .oauth2ResourceServer(oauth2 -> oauth2
+                .authenticationEntryPoint(errors)
+                .accessDeniedHandler(errors)
+                .jwt(jwt -> jwt.jwtAuthenticationConverter(converter)));
         return http.build();
     }
 }

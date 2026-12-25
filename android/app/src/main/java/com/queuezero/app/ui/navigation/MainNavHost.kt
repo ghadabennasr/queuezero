@@ -29,7 +29,10 @@ fun MainNavHost(modifier: Modifier = Modifier) {
         modifier = modifier
     ) {
         composable(MainRoutes.HOME) {
-            HomeRoute(onExplore = { navController.navigate(MainRoutes.EXPLORE) })
+            HomeRoute(
+                onExplore = { navController.navigate(MainRoutes.EXPLORE) },
+                onLocationClick = { id -> navController.navigate(MainRoutes.location(id)) }
+            )
         }
         composable(MainRoutes.EXPLORE) {
             ExploreRoute(onLocationClick = { id ->

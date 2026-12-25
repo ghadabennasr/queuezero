@@ -39,7 +39,8 @@ QueueZero is **not** an appointment system, **not** a ticket or queue-number sys
 - **History**: a chart of the last 6 hours, 24 hours, or 7 days.
 - **Accounts**: registration and login, with an encrypted token on the phone.
 - **Predictions**: busier or quieter than usual, expected waits for the next open hours, and the best and busiest times of each day.
-- **Coming next**: favorites, notifications, a map, and an admin dashboard for the simulator.
+- **Favorites**: saved offices on the home page, each with its current wait.
+- **Coming next**: notifications, a map, and an admin dashboard for the simulator.
 
 ## How it works
 
@@ -178,7 +179,8 @@ docs/ screenshots
 - [x] Android: login, registration, explore, location details, live queue, history chart
 - [x] Backend: statistical prediction, forecast, peak hours, best times to visit
 - [x] Android: prediction, forecast and best times on the location page
-- [ ] Favorites and notifications
+- [x] Favorites
+- [ ] Notifications
 - [ ] Map view
 - [ ] Simulator admin dashboard
 - [ ] Hilt, rate limiting, and a wider test suite

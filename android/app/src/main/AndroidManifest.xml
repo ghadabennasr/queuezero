@@ -6,6 +6,10 @@
     <!-- Android 17+: needed to reach a backend on the local network (emulator alias 10.0.2.2, or a LAN IP). -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
+    <!-- The map library asks for the user's position; this app never uses it. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+
     <application
         android:name=".QueueZeroApp"
         android:allowBackup="false"

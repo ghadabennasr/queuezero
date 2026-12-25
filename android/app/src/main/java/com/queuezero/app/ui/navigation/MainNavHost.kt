@@ -10,10 +10,12 @@ import androidx.navigation.navArgument
 import com.queuezero.app.ui.details.LocationDetailRoute
 import com.queuezero.app.ui.explore.ExploreRoute
 import com.queuezero.app.ui.home.HomeRoute
+import com.queuezero.app.ui.map.MapRoute
 
 object MainRoutes {
     const val HOME = "home"
     const val EXPLORE = "explore"
+    const val MAP = "map"
     const val LOCATION = "location/{id}"
 
     fun location(id: Long) = "location/$id"
@@ -35,9 +37,16 @@ fun MainNavHost(modifier: Modifier = Modifier) {
             )
         }
         composable(MainRoutes.EXPLORE) {
-            ExploreRoute(onLocationClick = { id ->
-                navController.navigate(MainRoutes.location(id))
-            })
+            ExploreRoute(
+                onLocationClick = { id -> navController.navigate(MainRoutes.location(id)) },
+                onOpenMap = { navController.navigate(MainRoutes.MAP) }
+            )
+        }
+        composable(MainRoutes.MAP) {
+            MapRoute(
+                onBack = { navController.popBackStack() },
+                onLocationClick = { id -> navController.navigate(MainRoutes.location(id)) }
+            )
         }
         composable(
             route = MainRoutes.LOCATION,

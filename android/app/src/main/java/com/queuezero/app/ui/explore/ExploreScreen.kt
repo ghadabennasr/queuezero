@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +34,7 @@ import com.queuezero.app.data.remote.LocationSummaryDto
 @Composable
 fun ExploreRoute(
     onLocationClick: (Long) -> Unit,
+    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ExploreViewModel = viewModel(factory = ExploreViewModel.Factory)
 ) {
@@ -42,6 +45,7 @@ fun ExploreRoute(
         onCategorySelected = viewModel::onCategorySelected,
         onRetry = viewModel::retry,
         onLocationClick = onLocationClick,
+        onOpenMap = onOpenMap,
         modifier = modifier
     )
 }
@@ -53,6 +57,7 @@ fun ExploreScreen(
     onCategorySelected: (Long?) -> Unit,
     onRetry: () -> Unit,
     onLocationClick: (Long) -> Unit,
+    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val error = state.errorMessage
@@ -62,11 +67,14 @@ fun ExploreScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp)
     ) {
-        Text(
-            text = "Explore",
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = "Explore", style = MaterialTheme.typography.headlineSmall)
+            OutlinedButton(onClick = onOpenMap) { Text("Show on map") }
+        }
 
         OutlinedTextField(
             value = state.query,

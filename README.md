@@ -37,12 +37,11 @@ QueueZero is **not** an appointment system, **not** a ticket or queue-number sys
 - **Explore** public service locations, with search by name and filter by category.
 - **Live queue**: people waiting, counters open, estimated wait, and when the data was produced.
 - **History**: a chart of the last 6 hours, 24 hours, or 7 days.
-- **Accounts**: registration and login, with an encrypted token on the phone.
+- **Accounts**: registration and login. People stay logged in for up to 30 days, with encrypted tokens on the phone.
 - **Predictions**: busier or quieter than usual, expected waits for the next open hours, and the best and busiest times of each day.
 - **Favorites**: saved offices on the home page, each with its current wait.
 - **Map**: every office on an OpenStreetMap map (MapLibre and OpenFreeMap, no key needed).
 - **Alerts**: a phone notification when the wait at an office drops to 5, 10 or 20 minutes. The server checks after every 5-minute step. The app then asks for new alerts every 20 seconds while it is open, and about every 15 minutes when it is closed, the shortest interval Android allows.
-- **Coming next**: an admin dashboard for the simulator.
 
 ## How it works
 
@@ -50,8 +49,9 @@ QueueZero is **not** an appointment system, **not** a ticket or queue-number sys
 flowchart LR
     A[Android app<br/>Kotlin + Compose] -->|HTTPS or HTTP + JWT| B[Spring Boot API]
     B --> C[(PostgreSQL)]
-    S[Scheduler every 5 min] --> C
+    S[Scheduler every 5 min] -->|new snapshots, due alerts| C
     B --- S
+    A -->|map tiles| M[OpenFreeMap]
 ```
 
 **The simulator.** Every 5 minutes, for every location, a small queue model runs one step:
@@ -74,10 +74,10 @@ wait = people waiting x average service minutes / open counters
 
 | Layer | Tools |
 |---|---|
-| Android | Kotlin, Jetpack Compose, Material 3, MVVM, Navigation Compose, Retrofit 3, kotlinx.serialization, DataStore, Android Keystore (AES-GCM) |
+| Android | Kotlin, Jetpack Compose, Material 3, MVVM, Navigation Compose, Retrofit 3, kotlinx.serialization, DataStore, Android Keystore (AES-GCM), WorkManager, MapLibre |
 | Backend | Java 17, Spring Boot 4, Spring Security (JWT with HS256), Spring Data JPA, JdbcTemplate, Flyway, springdoc (Swagger UI), JUnit 5 |
 | Database | PostgreSQL 18 |
-| Tooling | Android Studio, Maven wrapper, Gradle, Git, Docker (planned) |
+| Tooling | Android Studio, Maven wrapper, Gradle, Git |
 
 ## Quick start
 
@@ -112,11 +112,21 @@ Notes:
 ```powershell
 cd backend
 .\mvnw.cmd test
+
+cd ..\android
+.\gradlew.bat testDebugUnitTest
 ```
 
 **4. Try it**
 
-Create an account in the app (or `POST /api/auth/register`), then explore the locations.
+1. Create an account in the app and tap **Explore locations**.
+2. Tap **Show on map**, choose an office, and open its page.
+3. Tap **Add to favorites** to see its wait on the home page.
+4. Tap **20 min** under "Tell me when the wait is short" and allow notifications. If the office is open and the wait is already that short, the notification arrives within seconds.
+
+Most offices are open Monday to Friday from 8:00 to 17:00 and Saturday until 12:00. The hospital and the clinic are open every day from 7:00 to 21:00 (Tunis time).
+
+If the computer runs out of memory, limit the backend before starting it: `$env:JAVA_TOOL_OPTIONS = "-Xmx384m -XX:+UseSerialGC"`.
 
 ## API overview
 
@@ -151,14 +161,16 @@ category/ categories
 location/ locations and opening hours
 queue/ current queue and history
 favorite/ saved locations
+alert/ waiting time alerts and notifications
 prediction/ typical waits, forecast, statistics, accuracy check
 simulation/ queue model, scheduler, backfill
 config/ security and JWT beans
 web/ error handling
-src/main/resources/db/migration/ Flyway scripts (V1 to V6)
+src/main/resources/db/migration/ Flyway scripts (V1 to V8)
 android/ Kotlin + Compose app
 app/src/main/java/com/queuezero/app/
 data/ API, token storage, repositories
+notifications/ alert checks and phone notifications
 ui/ screens, view models, navigation
 docs/ screenshots
 ```
@@ -184,11 +196,14 @@ docs/ screenshots
 - [x] Favorites
 - [x] Notifications
 - [x] Map view
+
+Possible extensions:
+
 - [ ] Simulator admin dashboard
 - [ ] Hilt, rate limiting, and a wider test suite
 - [ ] Docker Compose deployment
-
-**Planned after the core app:** a Python machine-learning prediction service compared against the statistical baseline (MAE, RMSE, intervals, explainability), and a natural-language assistant that answers only from the app's own APIs.
+- [ ] A Python machine-learning prediction service compared against the statistical baseline (MAE, RMSE, intervals, explainability)
+- [ ] A natural-language assistant that answers only from the app's own APIs
 
 ## Screenshots
 
